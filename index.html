@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vocab Master - English Definitions</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes popIn { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 selection:bg-indigo-200">
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-slate-200 px-4 sm:px-6 py-4 shadow-sm">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2 cursor-pointer group" onclick="app.goHome()">
+                <div class="w-8 h-8 sm:w-10 sm:h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg sm:text-xl shadow-md group-hover:bg-indigo-700 group-hover:scale-105 transition-all">V</div>
+                <span class="font-extrabold text-xl sm:text-2xl text-slate-800 tracking-tight">VocabMaster</span>
+            </div>
+            <div id="progress-indicator" class="text-sm font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full hidden">
+                Day 1
+            </div>
+        </div>
+    </header>
+
+    <main id="app-root" class="max-w-5xl mx-auto p-4 sm:p-6 min-h-[calc(100vh-80px)] flex flex-col"></main>
+
+    <script>
+        const state = {
+            view: 'home', // 'home', 'quiz', 'result'
+            groups: [],
+            activeGroup: null,
+            quizQuestions: [],
+            currentIndex: 0,
+            wrongAnswers: [],
+            selectedWord: null,
+            isAnswerRevealed: false,
+            isRetryMode: false
+        };
+
+        // 全719単語のデータ
+        const rawVocabularyText = `
+1 idea: 考え，思いつき；理解；見解；概念
+2 accord: 一致；合意，協定
+3 company: 会社；〔集合的に〕仲間；（仲間と）一緒にいること；一座
+4 interest: 興味；利子；利害
+5 research: （～についての）研究，調査（into / on / in）
+6 cause: 原因；理由；大義
+7 reason: 理由；（…する）根拠（to do）；理性；分別
+8 effect: 影響，効果；結果
+9 influence: 影響（力）
+10 situation: 状況；（人の置かれた）立場
+11 environment: 環境
+12 skill: 技能；熟練
+13 matter: 事柄；問題；〔～s〕事態；〔the ～〕困難；物質
+14 view: （～についての）見解；（～に対する）（特定の）見方；眺め
+15 value: 価値；価格；評価；〔～s〕価値観
+16 species: （生物の）種；種類
+17 thought: 考え；思考
+18 knowledge: 知識；知っていること；認識
+19 memory: 記憶（力）；（～の）思い出（of）
+20 practice: 実践，実行；（社会の）慣習；練習
+21 benefit: 利益，恩恵；給付金
+22 theory: 学説；理論；原理；推測
+23 issue: 問題（点）；発行（物）；発表
+24 experiment: （～を対象とする）実験（on）
+25 article: 記事；条項；品物
+26 focus: 焦点；関心の的
+27 subject: 話題；科目；主題；被験者
+28 project: 計画；事業；研究計画
+29 quality: 質；特質
+30 role: 役割；（俳優などの）役
+31 term: （専門）用語；〔～s〕条件；〔～s〕間柄；学期
+32 statement: 声明；主張；明細書
+33 material: 材料，素材；資料；生地
+34 evidence: 証拠
+35 source: （～の）源，根源；出所，情報源
+36 community: （共同）社会，～界；地域社会；地域住民
+37 technology: 科学技術；応用技術
+38 culture: 文化；教養；耕作；養殖；培養
+39 opportunity: 機会
+40 task: （課せられた）仕事，作業；課題；タスク
+41 industry: 産業；勤勉
+42 medium: （情報伝達の）媒体；手段
+43 economy: 経済（状態）；経済圏；節約
+44 policy: 政策，方針；（個人の）主義
+45 account: 説明；勘定；口座
+46 trade: 貿易；商売，取引
+47 model: 模範；モデル；模型；型
+48 figure: 数字；姿；人物；図表
+49 cell: 細胞；独房；電池
+50 image: 印象，イメージ；画像；像
+51 emotion: 感情，情動；感動
+52 stress: ストレス；圧力；強調
+53 decade: 10年間
+54 range: 範囲；射程距離；（同類の）組
+55 character: 性格，個性；特徴；登場人物；文字
+56 advantage: 利点；優勢；有利
+57 phrase: 句；成句；言葉遣い
+58 damage: 損害，損傷；〔～s〕損害賠償金
+59 impact: 影響；（激しい）衝突；衝撃（力）
+60 method: 方法；体系；秩序
+61 resource: 〔通例～s〕資源；〔通例～s〕資金；才覚
+62 region: 地域；領域；部位
+63 medicine: 薬；医学
+64 detail: 〔～s〕詳細（な情報），細部
+65 feature: 特徴；〔通例～s〕顔つき；特集記事［番組］
+66 function: 機能；関数
+67 access: 利用，入手；接近（の機会・方法・権利）
+68 item: 品目，項目；（同種の中の）～個；（短い）記事
+69 income: 収入；所得
+70 attitude: 態度；考え方，心構え
+71 site: 用地，場所；跡地；（ウェブ）サイト
+72 aspect: （物事の）側面；観点；様相
+73 structure: 構造；体系；構造物
+74 habit: 習慣，癖
+75 link: 関連，つながり；（2地点を結ぶ）交通手段；リンク
+76 instance: （具体的な）例，実例；（特定の）場合
+77 concept: 概念；考え；（商品・販売の）コンセプト
+78 fashion: 流行，ファッション；方法，流儀
+79 device: 装置，機器；方策；デバイス
+80 charge: 料金；世話；管理；告発
+81 contrast: （～との）対照（with / to）
+82 colleague: （職場の）同僚
+83 pain: 苦痛，痛み；苦悩；〔～s〕骨折り
+84 bill: 請求書；勘定書；法案
+85 content: 内容，中身；コンテンツ
+86 section: 部門；部分；地区；欄
+87 audience: 〔集合的に〕聴衆，観客；視聴者
+88 surface: 表面；〔the ～〕外見
+89 crop: 〔しばしば～s〕作物；収穫高
+90 topic: 話題，トピック；主題
+91 technique: 技術；技巧；手法
+92 status: 地位；状態
+93 option: 選択（の自由）；選択肢
+94 reward: 報酬；報い
+95 race: 人種；民族；競争
+96 crime: 罪，犯罪；違法行為
+97 conflict: 争い；論争；不一致
+98 struggle: 闘い；懸命の努力
+99 context: 状況，背景；文脈
+100 debate: 討論，論争；討論会
+101 fuel: 燃料；勢いを増加させるもの
+102 pollution: 汚染，公害
+103 trend: （～への）傾向；流行
+104 balance: 均衡，バランス；（体の）平衡；残高
+105 traffic: 交通；通行；交通［輸送］量；（不正）取引
+106 strategy: 戦略
+107 basis: 基礎；根拠；基準
+108 consequence: 〔通例～s〕結果；重大性
+109 aim: 目的，目標；狙い
+110 ancestor: 祖先；原型
+111 gene: 遺伝子
+112 track: 跡；軌道；番線；走路
+113 revolution: 革命；回転；（天体の）公転
+114 progress: 進歩；前進
+115 target: （到達・攻撃）目標；的
+116 element: 要素，成分；元素；〔an ～ ofで〕少しの
+117 principle: 原則，原理；主義，信条
+118 phenomenon: 現象
+119 atmosphere: 〔the ～〕大気；雰囲気
+120 origin: 起源；源
+121 personality: 個性，性格
+122 capacity: （最大）容量，収容能力；（潜在）能力
+123 profit: 利益；収益（率）；得
+124 circumstance: 〔通例～s〕状況，事情；境遇
+125 manner: 〔～s〕作法；方法；物腰
+126 threat: 脅威；（悪い）兆し；脅迫
+127 resident: 居住者；滞在者
+128 wealth: 富；資源；富裕
+129 institution: 機関；協会；施設；制度
+130 authority: 〔通例 the ～ties〕（関係）当局；権威；権限
+131 vote: 投票；投票結果；〔the ～〕選挙権
+132 sight: 光景；〔the ～s〕名所；見（え）ること；視野；視力
+133 campaign: 運動；軍事行動
+134 fund: 〔しばしば～s〕基金，資金
+135 web: 〔the W-〕ウェブ；（クモの）巣
+136 symbol: 象徴，シンボル；記号；標章
+137 analysis: 分析（結果）
+138 version: （本・製品などの）版；解釈
+139 perspective: 観点，見方；大局観；遠近法
+140 crisis: 危機
+141 disaster: 災害；惨事
+142 lecture: 講義，講演；説教
+143 psychology: 心理学；心理（状態）
+144 gender: （社会的・文化的）性，性別
+145 custom: （社会的な）慣習；〔～s〕税関；〔～s〕関税
+146 court: 裁判所，法廷；裁判；宮廷；中庭
+147 desert: 砂漠；不毛の地
+148 soil: 土地，土壌；（悪事などの）温床
+149 agriculture: 農業；農学，畜産
+150 fossil: 化石；時代遅れの人［物］
+151 document: （公）文書，書類；記録，資料
+152 vocabulary: 語彙
+153 comment: 意見，コメント；批判
+154 instruction: 〔通例～s〕指示；〔～s〕（製品の）使用書
+155 religion: 宗教；信条；信仰（心）
+156 neighborhood: 地域；近所
+157 laboratory: 実験室，研究室
+158 presence: 存在；出席；面前
+159 confidence: 自信；信頼；秘密
+160 harm: 害，損害
+161 instrument: 器具；楽器
+162 category: 部類，区分；範疇
+163 capital: 資本；首都；大文字
+164 outcome: 結果；成果
+165 notion: 概念，観念；見解；意向
+166 review: （書物などの）論評；再調査；復習
+167 trait: 特性
+168 diversity: 多様性；相違点
+169 victim: 犠牲（者），被害者
+170 occasion: 場合，時；行事；機会
+171 facility: 施設，設備；機能；才能
+172 stock: 在庫品；蓄え；株
+173 conference: 会議；協議
+174 humanity: 人類；人間性；人情；〔（the） ～ties〕人文科学
+175 dialect: 方言
+176 proportion: 割合；部分；釣り合い
+177 tip: 助言，秘訣；チップ；先端
+178 lawyer: 弁護士
+179 stuff: （漠然と）物；素材；素質
+180 comfort: 快適さ；慰め
+181 philosophy: 哲学；原理；人生観
+182 mammal: 哺乳動物
+183 quantity: 量；分量
+184 landscape: 風景；領域；状況
+185 tribe: 部族；仲間
+186 organ: 器官，臓器；組織；（パイプ）オルガン
+187 trial: 試み，（品質・性能などの）試験；裁判；試用期間
+188 norm: 規範；標準
+189 code: 規範；暗号；法典
+190 substance: 物質；実体；趣旨
+191 insight: 見識，理解（力）；洞察力
+192 innovation: 革新；新機軸
+193 budget: 予算；経費
+194 fee: 料金；謝礼
+195 expense: 〔～s〕経費；費用；犠牲
+196 debt: 借金，負債；恩義
+197 loan: 貸付金，融資；貸すこと
+198 duty: 義務；〔しばしば～ties〕職務；関税
+199 alarm: 不安，恐れ；警報装置
+200 emergency: 緊急（事態）
+201 democracy: 民主主義，民主政治；民主国家
+202 minister: 大臣；（プロテスタント系の）聖職者
+203 fellow: 仲間，同僚；同級生；男
+204 candidate: （～の）候補（者）；志願者
+205 corporation: （大）企業；法人
+206 stereotype: 固定観念；決まり文句
+207 route: 道（筋）；路線，ルート；（～の）手段
+208 disorder: 障害，（心身の）不調；混乱
+209 depression: 憂うつ；うつ病；不況；低気圧
+210 weapon: 兵器，武器
+211 immigration: （他国からの）移民，移住；入国管理
+212 barrier: （～に対する）障壁；防壁
+213 disadvantage: 不利（な点）；障害；（信用などの）損失
+214 mood: 気分；機嫌；雰囲気
+215 motion: 動き，動作；運動；動議
+216 routine: 決まり切った仕事；いつもの手順
+217 discipline: 規律，しつけ；訓練；懲戒；学問分野
+218 myth: 作り話；神話
+219 hypothesis: 仮説；憶測
+220 physician: 医師；内科医
+221 client: 顧客；依頼人
+222 colony: 植民地；集団居住地；（動植物の）コロニー
+223 statistics: 統計；統計学
+224 grain: 穀物；粒；きめ
+225 ingredient: 材料，成分；（成功の）要因
+226 treasure: 宝物，財宝；財産
+227 contract: 契約（書）；協定
+228 welfare: 福祉，幸福
+229 sequence: 連続；一連（のもの）
+230 therapy: 療法；心理療法
+231 symptom: 症状；兆候
+232 incident: 出来事，事件；紛争
+233 witness: 目撃者；証人；証拠，証言
+234 sum: （金）額；合計；要点
+235 burden: 負担；（重い）義務；積み荷
+236 tone: 口調；音色；雰囲気；色調
+237 honor: 光栄；名誉；敬意
+238 award: （～の）賞；（証書などの）授与
+239 priority: 優先（事項）
+240 logic: 論理；道理；論理学
+241 minimum: 最小限度
+242 exception: （～の）例外
+243 clue: （～の）手がかり；ヒント
+244 bond: 絆；債券；束縛；接着剤
+245 virus: ウイルス；（感染症の）病原体
+246 surgery: （外科）手術；外科，外科医学
+247 insurance: 保険；保険料；保険金
+248 frame: 枠，（額）縁；骨組み；体格
+249 shelter: 避難（所），保護
+250 territory: 領土；（活動の）領域；（動物の）テリトリー
+251 boundary: 境界（線）；〔通例～ries〕限界
+252 habitat: 生息地；（人の）居住地
+253 district: 地区；行政区
+254 conservation: （動植物などの）保護；保存
+255 harvest: 収穫（物）；収穫期；漁獲高
+256 predator: 捕食動物；略奪者
+257 trap: わな；苦境
+258 trick: こつ；策略；いたずら；芸当
+259 fault: 〔通例one’s ～〕責任；欠点；誤り
+260 discount: 割引
+261 bias: 偏見；傾向
+262 cooperation: 協力，共同
+263 patent: 特許（権）；特許品
+264 dialogue: 対話，会話；意見の交換
+265 component: 構成要素；部品
+266 reputation: 評判；名声
+267 wisdom: 知恵；賢明さ；学識
+268 literacy: 読み書きの能力；（特定分野の）知識
+269 heritage: 遺産
+270 mission: 使命；（外交）使節団；布教
+271 license: 免許（証）；許可
+272 elite: 〔通例the ～〕〔集合的に〕エリート
+273 layer: 層
+274 motor: モーター；原動力
+275 protein: たんぱく質
+276 profession: 職業；専門職；同業者仲間
+277 editor: 編集者；編集長
+278 agent: 仲介者，代理人；薬剤
+279 globe: 地球；世界；球
+280 haven: 避難所，保護区；港
+281 row: 列；（建物が並ぶ）通り
+282 sacrifice: 犠牲；いけにえ
+283 means: 〔単数・複数扱い〕手段；〔複数扱い〕資力，収入
+284 session: 集まり；（議会の）会期；（開会中の）議会
+285 league: （競技）連盟；同盟
+286 contest: コンテスト，競技（会）；争い
+287 guard: 警備員；警備隊；監視，警戒
+288 opponent: （試合・論争などの）相手；反対者
+289 glance: （～を）ちらっと見ること
+290 divorce: 離婚；分離
+291 tissue: （生物の）組織；ティッシュペーパー
+292 liquid: 液体
+293 inequality: 不平等；不公平な事柄
+294 prejudice: （～に対する）偏見
+295 justice: 公正，正義；司法
+296 guideline: 指針，ガイドライン；指導基準
+297 platform: プラットフォーム；演壇；舞台
+298 sector: （社会・経済などの）部門，セクター；（都市内の）地域
+299 channel: チャンネル；伝達経路；海峡
+300 glacier: 氷河
+301 primate: 霊長目の動物
+302 usage: （使）用法；語法；習慣
+303 fortune: 財産；幸運；運命
+304 correlation: 相互関係，相関（関係）
+305 phase: 段階，局面；側面
+306 mode: 方式；気分；形態；流行
+307 span: 期間；範囲
+308 gravity: 重力，引力；重量；重大さ
+309 orbit: 軌道；（活動・勢力などの）範囲
+310 asteroid: 小惑星；ヒトデ
+311 core: 核心；芯
+312 soul: 精神；魂，霊魂；生気
+313 nerve: 神経；〔～s〕神経過敏；（…する）度胸
+314 infection: 感染（症）
+315 mall: モール，ショッピングセンター
+316 grocery: 〔～ies〕食料雑貨；食料雑貨店
+317 humor: ユーモア；気分，機嫌；気質
+318 instinct: 本能；勘，直感；（自然に起こる）衝動
+319 faith: （～への）信頼；信仰（心）
+320 courage: 勇気
+321 incentive: 動機（づけ）；報奨金
+322 prospect: 見込み；〔～s〕（未来への）展望；有望な人
+323 obstacle: （～に対する）障害（物）
+324 architecture: 建築；建築様式；構造
+325 stem: （草木の）茎，幹
+326 illusion: 錯覚，思い違い；幻想
+327 discrimination: （～に対する）差別；区別
+328 shame: 恥；残念なこと
+329 drought: 干ばつ；（慢性的な）不足
+330 flavor: 風味；特色
+331 portion: 部分；1人前；割り当て
+332 recipe: 調理法，レシピ；手順；秘訣
+333 luxury: ぜいたく（品）
+334 chip: 小片，破片；欠けた箇所；集積回路
+335 ritual: 儀式；（日常の）習慣的行為
+336 sake: 〔for the ～ ofで〕のために，の目的で；に免じて
+337 prefecture: （日本の）県，府；（フランスなどの）県
+338 council: （地方）議会；評議会；（公の）会議
+339 administration: 管理（部）；行政；政府（機関）
+340 curriculum: 教育課程，カリキュラム
+341 formation: 形成；構成（物）；隊列
+342 dimension: 側面，局面；次元；寸法
+343 neuron: ニューロン，神経単位
+344 sensation: 感覚；大評判
+345 chart: 図，グラフ；海図；ヒットチャート
+346 geography: 〔the ～〕地理；地理学
+347 panel: （専門家の）一団；討論者一同；羽目板
+348 semester: （2学期制の）学期
+349 workforce: 労働人口，総労働力；全従業員（数）
+350 mill: 製造工場；製粉所；粉ひき機
+351 abuse: 乱用；虐待
+352 vice: （道徳上の）悪；欠点
+353 fate: 運命；結末；最期
+354 tragedy: 悲劇（的な事態）
+355 scenario: （予想される）筋書き，事態；脚本
+356 allergy: アレルギー
+357 wound: （銃弾・刃物などによる）傷；痛手
+358 antibiotic: 〔通例～s〕抗生物質
+359 vaccine: ワクチン
+360 metaphor: 隠喩；比喩
+361 folk: 人々；〔～s〕皆さん；〔one’s ～s〕家族
+362 fare: （乗り物の）料金
+363 transition: 移り変わり；過渡期
+364 maximum: 最大限
+365 galaxy: 星雲，銀河；〔the G～〕銀河系
+366 mineral: 鉱物；ミネラル
+367 skeleton: 骨格；骨組み；概略
+368 counterpart: 相当する物［人］
+369 stroke: 脳卒中；（ボールを）打つこと；（雷などの）一撃
+370 pedestrian: 歩行者
+371 trail: （野山などの）小道；跡；手がかり
+372 ecology: 生態学；生態系；環境保護
+373 sibling: きょうだい（の1人）
+374 ratio: 比率
+375 mixture: 混合（物）
+376 charm: 魅力；お守り
+377 ambition: （～に対する）願望，野望；野心
+378 premise: 前提；〔～s〕（建物を含めた）構内，敷地
+379 input: 入力（情報），投入；（情報・時間などの）提供
+380 merit: 利点；功績；真価
+381 sympathy: 同情；（～に対する）共感
+382 compliment: 賛辞；表敬
+383 infrastructure: インフラ，基本的施設；（経済）基盤
+384 ray: 光線；ひらめき，一筋の光明
+385 distress: 苦悩；苦痛；困窮
+386 joint: 関節；接合（部）
+387 expedition: 遠征（隊），探検（隊）
+388 adolescent: 青年
+389 shade: （日）陰；色合い；日よけ；微妙な相違
+390 jury: 陪審（員団）；審査員団
+391 ethic: 倫理，道徳；〔～s〕倫理［道徳］規範
+392 penalty: （刑）罰；罰金；ペナルティー
+393 faculty: 能力，機能；学部；教授陣
+394 scheme: 計画；体系；陰謀
+395 nutrition: 栄養（の摂取）
+396 particle: （微）粒子；ほんのわずか
+397 molecule: 分子；微粒子
+398 nationality: 国籍；国民；国民性
+399 poll: 世論調査；投票（数）
+400 clinic: 診療所，クリニック；（病院内の）～科
+401 dementia: 認知症
+402 fatigue: 疲労
+403 dilemma: ジレンマ，板ばさみ
+404 queue: （順番を待つ）列
+405 curve: （道路などの）カーブ；曲線
+406 narrative: 物語，話；（小説の）叙述部分，地の文
+407 fingerprint: 指紋
+408 file: ファイル；（書類の）とじ込み
+409 wilderness: 荒野；（庭・町などの）放置された部分
+410 pesticide: 殺虫剤；除草剤
+411 panic: パニック（状態）；狼狽
+412 fabric: 織物，布（地）；構造
+413 fantasy: 空想；幻想；幻想的作品
+414 fancy: （気まぐれな）好み；空想；思いつき
+415 virtue: 美徳；長所；効能
+416 empathy: 感情移入，共感
+417 cue: 合図；手がかり；（次の演技の）キュー
+418 enterprise: 企業，事業；企画；進取の気性
+419 output: 生産（高）；出力；排出（量）
+420 congress: （米国などの）議会；会議
+421 millennium: 千年間，千年紀
+422 mankind: 人類
+423 Muslim: イスラム教徒
+424 estate: （動産・不動産などの）財産；私有地
+425 landmine: 地雷
+426 caution: 用心；警告
+427 controversy: 論争
+428 consensus: 総意；（意見の）一致
+429 retail: 小売り
+430 fiber: 繊維（質）；本質；精神力
+431 scent: （よい）香り；香水
+432 beverage: （水以外の）飲み物，飲料
+433 supplement: 栄養補助剤，サプリメント；補足
+434 diabetes: 糖尿病
+435 province: 州，省；〔the ～s〕地方；分野
+436 reef: （岩や砂の）礁；暗礁
+437 microbe: 微生物；細菌
+438 excess: 過剰，超過
+439 gallery: 美術館，画廊；観客，ギャラリー；回廊
+440 fame: 名声
+441 deadline: 締め切り
+442 undergraduate: 学部学生
+443 slavery: 奴隷制度；苦役
+444 prey: 獲物；犠牲者
+445 mess: 散らかった状態［物］；混乱状態
+446 recession: 不況；後退
+447 retreat: 後退，退却；（計画・決定などの）撤回
+448 grave: 墓；〔通例the ～〕死
+449 column: コラム；（新聞などの）欄；円柱；（縦）列
+450 scenery: 〔集合的に〕景色；背景
+451 plot: （小説などの）筋；陰謀
+452 sculpture: 彫刻（作品）
+453 tablet: タブレット（型情報端末）；錠剤；平板
+454 profile: 人物の紹介；横顔；輪郭
+455 appetite: 食欲；欲求
+456 impulse: 衝動；刺激
+457 script: 台本；筆跡
+458 anniversary: （～周年）記念日
+459 pension: 年金
+460 temper: 気質，気性；機嫌；かんしゃく
+461 cortex: 皮質；樹皮
+462 syndrome: 症候群；～現象
+463 chamber: （特定の目的の）部屋；議場；〔the ～〕議院
+464 utility: 公共事業；公共料金；実用性
+465 cattle: 〔集合的に〕牛
+466 herd: （牛などの）群れ；群衆
+467 fluid: 流動体，液体
+468 pity: 残念なこと；哀れみ
+469 priest: 聖職者
+470 acquaintance: 知人；面識；知識
+471 offspring: 子孫，子；成果
+472 famine: 飢饉；（食糧・物資の）ひどい不足
+473 deforestation: 森林伐採
+474 jail: 刑務所，拘置所
+475 commodity: 商品；有用なもの
+476 format: 書式，形式；（本などの）型
+477 recipient: 受け取る人；（臓器などの）被提供者
+478 drill: 訓練；（反復）練習；ドリル，錐
+479 inability: 無能，無力
+480 republic: 共和国；共和制
+481 combat: 戦闘；対立
+482 debris: （破壊された後の）残骸，瓦礫；がらくた
+483 bug: 病原菌（が起こす病気）；虫；盗聴器；欠陥
+484 fraction: わずか，一部；分数
+485 index: 指標；索引；指数
+486 intuition: 直観（力），直感
+487 motive: 動機
+488 consent: 同意，承諾
+489 hierarchy: （社会の）階層制；〔the ～〕支配層
+490 monument: 記念碑，遺跡；金字塔
+491 asset: 〔通例～s〕資産；価値のあるもの；利点
+492 quest: 探究
+493 dignity: 尊厳；威厳
+494 criterion: （判断・評価の）基準
+495 paradox: 逆説；矛盾
+496 parliament: （英国などの）議会；国会議員（団）
+497 legislation: 法律；立法
+498 agenda: 協議事項（リスト）；議事日程（表）；（政治上の）課題
+499 mainstream: （活動・思潮などの）主流；大勢
+500 troop: 〔～s〕軍隊；集団
+501 epidemic: 流行（病）；蔓延
+502 outbreak: 発生，勃発
+503 chaos: 混沌，大混乱
+504 nightmare: 悪夢（のような状況）；不安感
+505 horror: 恐怖；強い嫌悪；嫌な物［人］
+506 cluster: 集団；（植物の）房，束
+507 pollen: 花粉
+508 hive: ミツバチの巣（箱）；人の集まる所
+509 irrigation: 灌漑
+510 dose: （薬の1回分の）服用量；放射線の1回の照射量
+511 suicide: 自殺；自殺的行為
+512 feast: 祝宴；大ごちそう；楽しみ
+513 cuisine: （独特の）料理，料理法
+514 rumor: うわさ
+515 proverb: ことわざ
+516 signature: 署名；特徴
+517 formula: 方法，解決策；公式
+518 tuition: 授業料；（個人）指導
+519 intake: 摂取量；受け入れ数；取り入れること
+520 spectrum: スペクトル；（波動・変動の）範囲
+521 kidney: 腎臓
+522 gear: 用具（一式），器具；歯車；ギア
+523 aisle: （座席間などの）通路
+524 grief: 深い悲しみ
+525 destiny: 運命
+526 skull: 頭骨，頭蓋骨；頭脳
+527 tomb: 墓
+528 monk: 修道士，僧
+529 worship: 崇拝，礼拝（式）；賛美
+530 headline: （新聞などの）見出し
+531 internship: 実務［医学］研修；研修期間
+532 outlet: 直売店，特売店；はけ口；（電気の）コンセント
+533 remedy: 治療（法）；治療薬；解決法
+534 pill: 錠剤，丸薬；〔the ～〕ピル，経口避妊薬
+535 reception: 反応；宴会；受付；受信（状態）
+536 transaction: （商）取引；（人と人との）交流
+537 mutation: 突然変異（体）；変化
+538 dairy: 〔集合的に〕乳製品；乳製品加工所［販売者］
+539 compassion: 同情
+540 posture: 姿勢；心構え
+541 curse: 悪態，ののしりの言葉；呪い；〔通例a ～〕災い
+542 funeral: 葬式
+543 census: 国勢調査；交通調査
+544 encyclopedia: 百科事典
+545 cereal: 〔通例～s〕穀物；シリアル
+546 fragment: 断片
+547 patch: （～の）部分，斑点；継ぎ；貼り薬
+548 rubbish: ごみ；つまらないもの
+549 maze: 迷路；複雑に込み入ったもの
+550 outlook: 見解；見通し；眺め
+551 breakthrough: 大発見，飛躍的進歩
+552 triumph: 勝利；勝利の喜び；偉業
+553 ally: 同盟国；提携者；援助者；盟友
+554 spectator: （試合などの）観客
+555 sphere: 領域；球体；天体
+556 county: 郡；州
+557 behalf: 利益，味方
+558 interval: （時間の）間隔；合間；隔たり；小休止
+559 circulation: 循環；流通；（新聞・雑誌の）発行部数
+560 blade: 刃；（プロペラなどの）羽根；（草などの）葉
+561 theft: 窃盗（罪）
+562 vacuum: 真空；空虚
+563 collision: 衝突；対立
+564 bargain: 買い得品；取引；契約
+565 landmark: （ある場所の）目印；画期的な出来事
+566 revenue: 歳入；収益
+567 treaty: （国家間の）条約；協定
+568 entrepreneur: 起業家，事業家
+569 stake: 利害関係；〔通例～s〕賭け金；杭
+570 surplus: 余剰，過剰；黒字
+571 inflation: インフレ（ーション）；（物価の）高騰
+572 sweatshop: 搾取工場
+573 clash: 衝突；対立；かち合うこと；ガチャンという音
+574 sociology: 社会学
+575 ideology: イデオロギー，思想傾向
+576 margin: 余白；差；利ざや
+577 realm: 領域；領土
+578 domain: 分野；領域；ドメイン
+579 algorithm: アルゴリズム；問題解決の手順
+580 prairie: 大草原
+581 frontier: 〔通例the ～s〕最先端；〔the ～〕辺境地；国境
+582 bullet: 銃弾
+583 shield: 盾，防御物
+584 despair: 絶望
+585 radiation: 放射能，放射線
+586 placebo: 偽薬，プラシーボ；気休め
+587 nursery: 託児所；苗床
+588 spouse: 配偶者
+589 makeup: 化粧；化粧品；構成；性質
+590 mummy: ミイラ；ママ，お母さん
+591 flesh: （人・動物の）肉；果肉
+592 limb: 手足
+593 odor: におい；気配
+594 laundry: 洗濯（物）；クリーニング店
+595 tide: 潮（の干満）；動向
+596 questionnaire: アンケート
+597 nonsense: ばかげた物［話，考え］；無意味な言葉
+598 revenge: 復讐
+599 intellect: 知性；〔the ～（s）〕知識人
+600 hospitality: 親切なもてなし，歓待；受容性
+601 librarian: 司書，図書館員
+602 manuscript: （手書きの）原稿；写本
+603 obsession: （考えなどに）取りつかれること；妄想；強迫観念
+604 hygiene: 衛生（状態）；健康法
+605 paradigm: 理論的枠組み，パラダイム；模範
+606 grace: 優美，優雅；分別；（神の）恩寵
+607 enlightenment: 啓蒙，啓発
+608 commerce: 商業；貿易
+609 draft: 下書き；為替手形；隙間風
+610 barrel: バレル（液量の単位）；たる
+611 timber: 木材；樹木
+612 garment: 衣服
+613 thread: 糸；（議論などの）筋道
+614 cabinet: 〔しばしばthe C-〕内閣；戸棚
+615 bureau: （官庁の）局；事務局；案内所
+616 autonomy: （個人の）自律；自治（権）；自治体
+617 toll: 損害（の程度）；死傷者数；通行料
+618 discourse: 話し合い，会話；講演；論説
+619 superstition: 迷信
+620 glimpse: ちらりと見えること
+621 arithmetic: 計算；算数
+622 glossary: 用語小辞典；用語集
+623 archive: 〔しばしば～s〕記録文書，公文書；公文書保管所；アーカイブ
+624 legacy: 遺産
+625 anthropology: 人類学
+626 rage: 激怒；猛威
+627 sorrow: 悲しみ
+628 psychiatrist: 精神科医
+629 ward: 行政区；病棟
+630 stall: 露店；エンスト；失速
+631 flame: 炎；情熱
+632 moisture: 水分；湿気
+633 irony: 皮肉
+634 warrior: 戦士
+635 astronomy: 天文学
+636 probe: （無人）宇宙探査機；（～の）精査；探り針
+637 altitude: 高度，標高
+638 tumor: 腫瘍；腫れ物
+639 defect: 欠陥；不足
+640 sanitation: 公衆衛生（学）；下水［衛生］設備
+641 longevity: 長寿；寿命；長年勤続
+642 scope: （活動・能力などの）範囲；余地
+643 sentiment: 感情；感想；感傷
+644 tactics: 作戦，方策；戦術，戦法
+645 feat: 偉業，功績；妙技
+646 prestige: 名声
+647 analogy: 類推；類似
+648 conscience: 良心；分別
+649 textile: 織物；繊維（産業）
+650 deficit: 赤字，不足；欠陥
+651 plague: 疫病；（害虫などの）異常発生
+652 hazard: 危険（要素）；偶然
+653 metabolism: （新陳）代謝，代謝作用
+654 paralysis: 麻痺；〔比喩的に〕麻痺（状態）
+655 grid: （電気などの）供給網；格子（模様）；碁盤目
+656 carriage: 馬車；車両；立ち居振舞い；輸送
+657 friction: 不和；摩擦
+658 rebel: 反逆者
+659 regime: 政権，政体；体制
+660 monopoly: 独占（権）
+661 staple: 必需食品；主要産物
+662 merchandise: 商品
+663 vendor: 物売り，行商人；自動販売機
+664 supervisor: 監督者；指導教員
+665 predecessor: 前任者；前のもの
+666 personnel: 〔集合的に〕職員，社員
+667 vessel: 船舶；容器；（体液が通る）脈管
+668 liver: 肝臓
+669 duration: （時間の）継続，持続（時間）
+670 certificate: 証明書；免許状
+671 geometry: 幾何学
+672 symmetry: （左右）対称；調和
+673 biography: 伝記
+674 masterpiece: 傑作
+675 rhyme: 押韻詩；韻；〔通例～s〕詩歌
+676 premium: 保険料；プレミア；景品
+677 breakdown: 崩壊；（神経）衰弱；故障；内訳
+678 courtesy: 礼儀正しさ；好意；優遇
+679 protocol: （条約）議定書；外交儀礼；プロトコル
+680 specimen: 標本；実例
+681 thesis: 論文；命題，テーゼ
+682 advent: 〔the ～〕出現，到来
+683 reign: 治世；統治
+684 diplomacy: 外交（的手腕）
+685 embassy: 大使館；大使一行
+686 exile: 亡命（者）；（国外）追放
+687 refuge: 避難（所）；保護
+688 plight: 窮状；（悪い）状態
+689 solitude: ひとりでいること；孤独
+690 fallacy: 誤った考え，誤信；錯誤
+691 latitude: 緯度；（行動・思想などの）許容範囲
+692 eclipse: （日食・月食などの）食；（名声などの）失墜
+693 basin: 流域；盆地，海盆；洗面器［台］
+694 erosion: 浸食；衰退
+695 archaeology: 考古学
+696 errand: （人の）使い，使い走り；用件
+697 mercy: 慈悲；〔通例a ～〕幸運
+698 rhetoric: 修辞（法）；美辞麗句
+699 verse: 韻文；詩
+700 congestion: 混雑
+701 sewage: 下水
+702 complement: （～の）補完物，補足；（文法の）補語
+703 subsidy: 補助金；報奨金
+704 mortgage: 住宅ローン；抵当（権）
+705 attorney: 弁護士；代理人
+706 outfit: 衣装一式；装備［道具］一式；組織
+707 bulk: 〔the ～〕（～の）大半；大きさ；大量
+708 reunion: 再会（の集い）；再結合
+709 synthesis: 合成；総合
+710 mold: 鋳型；鋳物；性格；かび
+711 thirst: （のどの）渇き；（～に対する）渇望
+712 greed: 強欲
+713 bribe: 賄賂
+714 contempt: 軽蔑；恥辱
+715 texture: 感触，手触り；本質；質感
+716 orphan: 孤児
+717 harassment: 嫌がらせ，ハラスメント
+718 hay: 干し草
+719 doctrine: 教義；（政策上の）主義
+`;
+
+        // AI通信を回避するための事前生成された英英定義データ（生徒が一斉アクセスしても絶対にエラーになりません）
+        const wordDefinitions = {
+            "idea": "a thought or suggestion", "accord": "agreement or harmony", "company": "a commercial business", "interest": "the feeling of wanting to know", "research": "systematic investigation", 
+            "cause": "a reason for an action", "reason": "a cause or explanation", "effect": "a change which is a result", "influence": "the capacity to have an effect", "situation": "a set of circumstances", 
+            "environment": "the surroundings or conditions", "skill": "the ability to do something well", "matter": "a subject or situation", "view": "an opinion or way of looking", "value": "the importance or worth", 
+            "species": "a group of living organisms", "thought": "an idea or opinion produced", "knowledge": "information and skills acquired", "memory": "the faculty by which the mind stores info", "practice": "the actual application or use", 
+            "benefit": "an advantage or profit", "theory": "a system of ideas", "issue": "an important topic or problem", "experiment": "a scientific procedure to test", "article": "a piece of writing", 
+            "focus": "the center of interest", "subject": "a person or thing being discussed", "project": "an individual or collaborative enterprise", "quality": "the standard of something", "role": "the function assumed or part played", 
+            "term": "a word or phrase used to describe", "statement": "a definite or clear expression", "material": "the matter from which a thing is made", "evidence": "the available body of facts", "source": "a place, person, or thing from which something comes", 
+            "community": "a group of people living in the same place", "technology": "the application of scientific knowledge", "culture": "the arts and other manifestations", "opportunity": "a set of circumstances that makes it possible", "task": "a piece of work to be done", 
+            "industry": "economic activity concerned with processing", "medium": "an agency or means of doing something", "economy": "the wealth and resources of a country", "policy": "a course or principle of action", "account": "a report or description", 
+            "trade": "the action of buying and selling", "model": "a three-dimensional representation", "figure": "a number, especially one which forms part", "cell": "the smallest structural and functional unit", "image": "a representation of the external form", 
+            "emotion": "a strong feeling", "stress": "pressure or tension exerted on a material", "decade": "a period of ten years", "range": "the area of variation between upper and lower limits", "character": "the mental and moral qualities distinctive to an individual", 
+            "advantage": "a condition or circumstance that puts one in a favorable", "phrase": "a small group of words", "damage": "physical harm caused to something", "impact": "the action of one object coming forcibly", "method": "a particular form of procedure", 
+            "resource": "a stock or supply of money, materials", "region": "an area or division", "medicine": "the science or practice of the diagnosis", "detail": "an individual feature, fact", "feature": "a distinctive attribute or aspect", 
+            "function": "an activity or purpose natural to a person", "access": "the means or opportunity to approach", "item": "an individual article or unit", "income": "money received, especially on a regular basis", "attitude": "a settled way of thinking or feeling", 
+            "site": "an area of ground on which a town", "aspect": "a particular part or feature", "structure": "the arrangement of and relations between the parts", "habit": "a settled or regular tendency", "link": "a relationship between two things", 
+            "instance": "an example or single occurrence", "concept": "an abstract idea", "fashion": "a popular trend", "device": "a thing made or adapted for a particular purpose", "charge": "demand an amount as a price", 
+            "contrast": "the state of being strikingly different", "colleague": "a person with whom one works", "pain": "physical suffering or discomfort", "bill": "an amount of money owed for goods", "content": "the things that are held or included", 
+            "section": "any of the more or less distinct parts", "audience": "the assembled spectators or listeners", "surface": "the outside part or uppermost layer", "crop": "a cultivated plant that is grown", "topic": "a matter dealt with in a text", 
+            "technique": "a way of carrying out a particular task", "status": "the relative social, professional, or other standing", "option": "a thing that is or may be chosen", "reward": "a thing given in recognition of one's service", "race": "a competition between runners", 
+            "crime": "an action or omission that constitutes an offense", "conflict": "a serious disagreement or argument", "struggle": "make forceful or violent efforts", "context": "the circumstances that form the setting", "debate": "a formal discussion on a particular topic", 
+            "fuel": "material such as coal, gas, or oil", "pollution": "the presence in or introduction into the environment", "trend": "a general direction in which something is developing", "balance": "an even distribution of weight", "traffic": "vehicles moving on a road", 
+            "strategy": "a plan of action or policy designed", "basis": "the underlying support or foundation", "consequence": "a result or effect of an action", "aim": "a purpose or intention", "ancestor": "a person, typically one more remote than a grandparent", 
+            "gene": "a unit of heredity", "track": "a rough path or minor road", "revolution": "a forcible overthrow of a government", "progress": "forward or onward movement", "target": "a person, object, or place selected as the aim", 
+            "element": "a part or aspect of something abstract", "principle": "a fundamental truth or proposition", "phenomenon": "a fact or situation that is observed", "atmosphere": "the envelope of gases surrounding the earth", "origin": "the point or place where something begins", 
+            "personality": "the combination of characteristics or qualities", "capacity": "the maximum amount that something can contain", "profit": "a financial gain", "circumstance": "a fact or condition connected with or relevant to an event", "manner": "a way in which a thing is done", 
+            "threat": "a statement of an intention to inflict pain", "resident": "a person who lives somewhere permanently", "wealth": "an abundance of valuable possessions", "institution": "a society or organization founded for a religious, educational", "authority": "the power or right to give orders", 
+            "vote": "a formal indication of a choice", "sight": "the faculty or power of seeing", "campaign": "a series of military operations", "fund": "a sum of money saved", "web": "a network of fine threads constructed by a spider", 
+            "symbol": "a mark or character used as a conventional representation", "analysis": "detailed examination of the elements", "version": "a particular form of something differing in certain respects", "perspective": "a particular attitude toward or way of regarding something", "crisis": "a time of intense difficulty, trouble", 
+            "disaster": "a sudden event, such as an accident or a natural catastrophe", "lecture": "an educational talk to an audience", "psychology": "the scientific study of the human mind", "gender": "either of the two sexes", "custom": "a traditional and widely accepted way of behaving", 
+            "court": "a tribunal presided over by a judge", "desert": "a barren area of landscape", "soil": "the upper layer of earth in which plants grow", "agriculture": "the science or practice of farming", "fossil": "the remains or impression of a prehistoric organism", 
+            "document": "a piece of written, printed, or electronic matter", "vocabulary": "the body of words used in a particular language", "comment": "a verbal or written remark expressing an opinion", "instruction": "a direction or order", "religion": "the belief in and worship of a superhuman controlling power", 
+            "neighborhood": "a district, especially one forming a community", "laboratory": "a room or building equipped for scientific experiments", "presence": "the state or fact of existing, occurring, or being present", "confidence": "the feeling or belief that one can rely on someone", "harm": "physical injury, especially that which is deliberately inflicted", 
+            "instrument": "a tool or implement, especially one for delicate or scientific work", "category": "a class or division of people or things having particular shared characteristics", "capital": "the most important city or town of a country or region", "outcome": "the way a thing turns out", "notion": "a conception of or belief about something", 
+            "review": "a formal assessment or examination of something", "trait": "a distinguishing quality or characteristic", "diversity": "the state of being diverse", "victim": "a person harmed, injured, or killed as a result of a crime", "occasion": "a particular time or instance of an event", 
+            "facility": "space or equipment necessary for doing something", "stock": "the goods or merchandise kept on the premises", "conference": "a formal meeting for discussion", "humanity": "the human race", "dialect": "a particular form of a language", 
+            "proportion": "a part, share, or number considered in comparative relation", "tip": "the pointed or rounded end", "lawyer": "a person who practices or studies law", "stuff": "matter, material, articles", "comfort": "a state of physical ease", 
+            "philosophy": "the study of the fundamental nature of knowledge", "mammal": "a warm-blooded vertebrate animal", "quantity": "the amount or number of a material", "landscape": "all the visible features of an area of countryside", "tribe": "a social division in a traditional society", 
+            "organ": "a part of an organism that is typically self-contained", "trial": "a formal examination of evidence by a judge", "norm": "something that is usual, typical", "code": "a system of words, letters, figures, or other symbols", "substance": "a particular kind of matter with uniform properties", 
+            "insight": "the capacity to gain an accurate and deep intuitive understanding", "innovation": "the action or process of innovating", "budget": "an estimate of income and expenditure", "fee": "a payment made to a professional person", "expense": "the cost required for something", 
+            "debt": "something, typically money, that is owed", "loan": "a thing that is borrowed, especially a sum of money", "duty": "a moral or legal obligation", "alarm": "an anxious awareness of danger", "emergency": "a serious, unexpected, and often dangerous situation", 
+            "democracy": "a system of government by the whole population", "minister": "a head of a government department", "fellow": "a person in the same position", "candidate": "a person who applies for a job", "corporation": "a company or group of people authorized to act as a single entity", 
+            "stereotype": "a widely held but fixed and oversimplified image", "route": "a way or course taken in getting from a starting point", "disorder": "a state of confusion", "depression": "feelings of severe despondency and dejection", "weapon": "a thing designed or used for inflicting bodily harm", 
+            "immigration": "the action of coming to live permanently in a foreign country", "barrier": "a fence or other obstacle that prevents movement", "disadvantage": "an unfavorable circumstance or condition", "mood": "a temporary state of mind or feeling", "motion": "the action or process of moving", 
+            "routine": "a sequence of actions regularly followed", "discipline": "the practice of training people to obey rules", "myth": "a traditional story", "hypothesis": "a supposition or proposed explanation", "physician": "a person qualified to practice medicine", 
+            "client": "a person or organization using the services of a lawyer", "colony": "a country or area under the full or partial political control", "statistics": "the practice or science of collecting and analyzing numerical data", "grain": "wheat or any other cultivated cereal crop", "ingredient": "any of the foods or substances that are combined", 
+            "treasure": "a quantity of precious metals, gems", "contract": "a written or spoken agreement", "welfare": "the health, happiness, and fortunes", "sequence": "a particular order in which related events", "therapy": "treatment intended to relieve or heal a disorder", 
+            "symptom": "a physical or mental feature which is regarded as indicating a condition of disease", "incident": "an event or occurrence", "witness": "a person who sees an event", "sum": "a particular amount of money", "burden": "a load, typically a heavy one", 
+            "tone": "a musical or vocal sound with reference to its pitch", "honor": "high respect", "award": "a prize or other mark of recognition given in honor of an achievement", "priority": "the fact or condition of being regarded or treated as more important", "logic": "reasoning conducted or assessed according to strict principles", 
+            "minimum": "the least or smallest amount or quantity possible", "exception": "a person or thing that is excluded from a general statement", "clue": "a piece of evidence or information used in the detection of a crime", "bond": "a relationship between people or groups based on shared feelings", "virus": "an infective agent", 
+            "surgery": "the medical treatment of injuries or diseases", "insurance": "a practice or arrangement by which a company or government agency provides a guarantee", "frame": "a rigid structure that surrounds or encloses something", "shelter": "a place giving temporary protection from bad weather", "territory": "an area of land under the jurisdiction of a ruler", 
+            "boundary": "a line that marks the limits of an area", "habitat": "the natural home or environment of an animal", "district": "an area of a country or city", "conservation": "prevention of wasteful use of a resource", "harvest": "the process or period of gathering in crops", 
+            "predator": "an animal that naturally preys on others", "trap": "a device or enclosure designed to catch and retain animals", "trick": "a cunning or skillful act or scheme", "fault": "an unattractive or unsatisfactory feature", "discount": "a deduction from the usual cost of something", 
+            "bias": "prejudice in favor of or against one thing", "cooperation": "the process of working together to the same end", "patent": "a government authority or license conferring a right", "dialogue": "conversation between two or more people", "component": "a part or element of a larger whole", 
+            "reputation": "the beliefs or opinions that are generally held about someone", "wisdom": "the quality of having experience, knowledge", "literacy": "the ability to read and write", "heritage": "property that is or may be inherited", "mission": "an important assignment carried out for political", 
+            "license": "a permit from an authority to own or use something", "elite": "a select part of a group that is superior", "layer": "a sheet, quantity, or thickness of material", "motor": "a machine, especially one powered by electricity", "protein": "any of a class of nitrogenous organic compounds", 
+            "profession": "a paid occupation, especially one that involves prolonged training", "editor": "a person who is in charge of and determines the final content", "agent": "a person who acts on behalf of another", "globe": "the earth", "haven": "a place of safety or refuge", 
+            "row": "a number of people or things in a more or less straight line", "sacrifice": "an act of slaughtering an animal or person", "means": "an action or system by which a result is brought about", "session": "a meeting of a deliberative or judicial body", "league": "a collection of people, countries, or groups", 
+            "contest": "an event in which people compete for supremacy", "guard": "watch over in order to protect or control", "opponent": "someone who competes against or fights another", "glance": "take a brief or hurried look", "divorce": "the legal dissolution of a marriage", 
+            "tissue": "any of the distinct types of material of which animals or plants are made", "liquid": "a substance that flows freely but is of constant volume", "inequality": "difference in size, degree, circumstances", "prejudice": "preconceived opinion that is not based on reason", "justice": "just behavior or treatment", 
+            "guideline": "a general rule, principle, or piece of advice", "platform": "a raised level surface on which people or things can stand", "sector": "an area or portion that is distinct from others", "channel": "a length of water wider than a strait", "glacier": "a slowly moving mass or river of ice", 
+            "primate": "a mammal of an order that includes the lemurs, bushbabies", "usage": "the action of using something or the fact of being used", "fortune": "chance or luck as an external, arbitrary force", "correlation": "a mutual relationship or connection between two or more things", "phase": "a distinct period or stage in a process of change", 
+            "mode": "a way or manner in which something occurs", "span": "the full extent of something from end to end", "gravity": "the force that attracts a body toward the center of the earth", "orbit": "the curved path of a celestial object", "asteroid": "a small rocky body orbiting the sun", 
+            "core": "the tough central part of various fruits", "soul": "the spiritual or immaterial part of a human being", "nerve": "a whitish fiber or bundle of fibers", "infection": "the process of infecting or the state of being infected", "mall": "a large building or series of connected buildings containing a variety of retail stores", 
+            "grocery": "items of food sold in a grocery store", "humor": "the quality of being amusing or comic", "instinct": "an innate, typically fixed pattern of behavior", "faith": "complete trust or confidence in someone or something", "courage": "the ability to do something that frightens one", 
+            "incentive": "a thing that motivates or encourages one to do something", "prospect": "the possibility or likelihood of some future event occurring", "obstacle": "a thing that blocks one's way or prevents or hinders progress", "architecture": "the art or practice of designing and constructing buildings", "stem": "the main body or stalk of a plant", 
+            "illusion": "a false idea or belief", "discrimination": "the unjust or prejudicial treatment of different categories of people", "shame": "a painful feeling of humiliation or distress", "drought": "a prolonged period of abnormally low rainfall", "flavor": "the distinctive taste of a food or drink", 
+            "portion": "a part of a whole; an amount", "recipe": "a set of instructions for preparing a particular dish", "luxury": "the state of great comfort and extravagant living", "chip": "a small piece of something removed in the course of chopping", "ritual": "a religious or solemn ceremony", 
+            "sake": "for the purpose of; in the interest of", "prefecture": "a district under the government of a prefect", "council": "an advisory, deliberative, or legislative body", "administration": "the process or activity of running a business", "curriculum": "the subjects comprising a course of study", 
+            "formation": "the action of forming or process of being formed", "dimension": "a measurable extent of some kind", "neuron": "a specialized cell transmitting nerve impulses", "sensation": "a physical feeling or perception resulting from something that happens to or comes into contact with the body", "chart": "a sheet of information in the form of a table, graph", 
+            "geography": "the study of the physical features of the earth", "panel": "a flat or curved component, typically rectangular", "semester": "a half-year term in a school or college", "workforce": "the people engaged in or available for work", "mill": "a building equipped with machinery for grinding grain", 
+            "abuse": "use to bad effect or for a bad purpose", "vice": "immoral or wicked behavior", "fate": "the development of events beyond a person's control", "tragedy": "an event causing great suffering", "scenario": "a written outline of a movie", 
+            "allergy": "a damaging immune response by the body", "wound": "an injury to living tissue caused by a cut", "antibiotic": "a medicine that inhibits the growth of or destroys microorganisms", "vaccine": "a substance used to stimulate the production of antibodies", "metaphor": "a figure of speech in which a word or phrase is applied to an object", 
+            "folk": "people in general", "fare": "the money a passenger on public transportation has to pay", "transition": "the process or a period of changing from one state", "maximum": "as great, high, or intense as possible", "galaxy": "a system of millions or billions of stars", 
+            "mineral": "a solid inorganic substance of natural occurrence", "skeleton": "an internal or external framework of bone", "counterpart": "a person or thing holding a position or performing a function that corresponds to that of another", "stroke": "an act of hitting or striking someone or something", "pedestrian": "a person walking along a road or in a developed area", 
+            "trail": "a mark or a series of signs or objects left behind", "ecology": "the branch of biology that deals with the relations of organisms", "sibling": "each of two or more children or offspring having one or both parents in common", "ratio": "the quantitative relation between two amounts", "mixture": "a substance made by mixing other substances together", 
+            "charm": "the power or quality of giving delight or arousing admiration", "ambition": "a strong desire to do or to achieve something", "premise": "a previous statement or proposition from which another is inferred", "input": "what is put in, taken in, or operated on by any process or system", "merit": "the quality of being particularly good or worthy", 
+            "sympathy": "feelings of pity and sorrow for someone else's misfortune", "compliment": "a polite expression of praise or admiration", "infrastructure": "the basic physical and organizational structures and facilities", "ray": "a line of light or radiation", "distress": "extreme anxiety, sorrow, or pain", 
+            "joint": "a point at which parts of an artificial structure are joined", "expedition": "a journey or voyage undertaken by a group of people", "adolescent": "in the process of developing from a child into an adult", "shade": "comparative darkness and coolness caused by shelter from direct sunlight", "jury": "a body of people sworn to give a verdict", 
+            "ethic": "a set of moral principles", "penalty": "a punishment imposed for breaking a law", "faculty": "an inherent mental or physical power", "scheme": "a large-scale systematic plan or arrangement", "nutrition": "the process of providing or obtaining the food necessary for health and growth", 
+            "particle": "a minute portion of matter", "molecule": "a group of atoms bonded together", "nationality": "the status of belonging to a particular nation", "poll": "the process of voting in an election", "clinic": "an establishment or hospital department where outpatients are given medical treatment", 
+            "dementia": "a chronic or persistent disorder of the mental processes", "fatigue": "extreme tiredness", "dilemma": "a situation in which a difficult choice has to be made", "queue": "a line or sequence of people or vehicles awaiting their turn", "curve": "a line or outline which gradually deviates from being straight", 
+            "narrative": "a spoken or written account of connected events", "fingerprint": "an impression or mark made on a surface by a person's fingertip", "file": "a folder or box for holding loose papers", "wilderness": "an uncultivated, uninhabited, and inhospitable region", "pesticide": "a substance used for destroying insects", 
+            "panic": "sudden uncontrollable fear or anxiety", "fabric": "cloth or other material produced by weaving", "fantasy": "the faculty or activity of imagining things", "fancy": "feel a desire or liking for", "virtue": "behavior showing high moral standards", 
+            "empathy": "the ability to understand and share the feelings of another", "cue": "a thing said or done that serves as a signal", "enterprise": "a project or undertaking", "output": "the amount of something produced by a person, machine, or industry", "congress": "a national legislative body", 
+            "millennium": "a period of a thousand years", "mankind": "human beings considered collectively", "Muslim": "a follower of the religion of Islam", "estate": "an extensive area of land in the country", "landmine": "an explosive mine laid on or just under the surface of the ground", 
+            "caution": "care taken to avoid danger or mistakes", "controversy": "disagreement, typically when prolonged, public, and heated", "consensus": "a general agreement", "retail": "the sale of goods to the public in relatively small quantities", "fiber": "a thread or filament from which a vegetable tissue", 
+            "scent": "a distinctive-smelling liquid used as a perfume", "beverage": "a drink, especially one other than water", "supplement": "something that completes or enhances something else", "diabetes": "a disease in which the body's ability to produce or respond to the hormone insulin is impaired", "province": "a principal administrative division of certain countries or empires", 
+            "reef": "a ridge of jagged rock, coral, or sand just above or below the surface of the sea", "microbe": "a microorganism, especially a bacterium causing disease", "excess": "an amount of something that is more than necessary", "gallery": "a room or building for the display or sale of works of art", "fame": "the condition of being known or talked about by many people", 
+            "deadline": "the latest time or date by which something should be completed", "undergraduate": "a student at a college or university who has not yet earned a bachelor's", "slavery": "the state of being a slave", "prey": "an animal that is hunted and killed by another for food", "mess": "a dirty or untidy state of things or of a place", 
+            "recession": "a period of temporary economic decline", "retreat": "an act of moving back or withdrawing", "grave": "a place of burial for a dead body", "column": "an upright pillar", "scenery": "the natural features of a landscape", 
+            "plot": "a plan made in secret by a group of people", "sculpture": "the art of making two- or three-dimensional representative or abstract forms", "tablet": "a flat slab of stone, clay, or wood", "profile": "an outline of something, especially a person's face", "appetite": "a natural desire to satisfy a bodily need, especially for food", 
+            "impulse": "a sudden strong and unreflective urge or desire to act", "script": "handwriting as distinct from print", "anniversary": "the date on which an event took place in a previous year", "pension": "a regular payment made during a person's retirement", "temper": "a person's state of mind seen in terms of their being angry or calm", 
+            "cortex": "the outer layer of the cerebrum", "syndrome": "a group of symptoms which consistently occur together", "chamber": "a large room used for formal or public events", "utility": "the state of being useful, profitable, or beneficial", "cattle": "large ruminant animals with horns and cloven hoofs", 
+            "herd": "a large group of animals", "fluid": "a substance that has no fixed shape and yields easily to external pressure", "pity": "the feeling of sorrow and compassion caused by the suffering", "priest": "an ordained minister of the Catholic, Orthodox, or Anglican Church", "acquaintance": "a person's knowledge or experience of something", 
+            "offspring": "a person's child or children", "famine": "extreme scarcity of food", "deforestation": "the action of clearing a wide area of trees", "jail": "a place for the confinement of people accused or convicted of a crime", "commodity": "a raw material or primary agricultural product that can be bought and sold", 
+            "format": "the way in which something is arranged or set out", "recipient": "a person or thing that receives or is awarded something", "drill": "a hand tool, power tool, or machine with a rotating cutting tip", "inability": "the state of being unable to do something", "republic": "a state in which supreme power is held by the people and their elected representatives", 
+            "combat": "fighting between armed forces", "debris": "scattered pieces of waste or remains", "bug": "a harmful microorganism, as a bacterium or virus", "fraction": "a numerical quantity that is not a whole number", "index": "an alphabetical list of records", 
+            "intuition": "the ability to understand something immediately", "motive": "a reason for doing something", "consent": "permission for something to happen or agreement to do something", "hierarchy": "a system or organization in which people or groups are ranked", "monument": "a type of structure that was explicitly created to commemorate a person or event", 
+            "asset": "a useful or valuable thing, person, or quality", "quest": "a long or arduous search for something", "dignity": "the state or quality of being worthy of honor or respect", "criterion": "a principle or standard by which something may be judged", "paradox": "a seemingly absurd or self-contradictory statement", 
+            "parliament": "the highest legislature, consisting of the sovereign, the House of Lords, and the House of Commons", "legislation": "laws, considered collectively", "agenda": "a list of items to be discussed at a formal meeting", "mainstream": "the ideas, attitudes, or activities that are regarded as normal or conventional", "troop": "soldiers or armed forces", 
+            "epidemic": "a widespread occurrence of an infectious disease in a community at a particular time", "outbreak": "the sudden or violent start of something unwelcome, such as war, disease", "chaos": "complete disorder and confusion", "nightmare": "a frightening or unpleasant dream", "horror": "an intense feeling of fear, shock, or disgust", 
+            "cluster": "a group of similar things or people positioned or occurring closely together", "pollen": "a fine powdery substance, typically yellow", "hive": "a structure in which bees are kept", "irrigation": "the supply of water to land or crops to help growth", "dose": "a quantity of a medicine or drug taken or recommended to be taken at a particular time", 
+            "suicide": "the act or an instance of taking one's own life voluntarily and intentionally", "feast": "a large meal, typically one in celebration of something", "cuisine": "a style or method of cooking", "rumor": "a currently circulating story or report of uncertain or doubtful truth", "proverb": "a short pithy saying in general use, stating a general truth or piece of advice", 
+            "signature": "a person's name written in a distinctive way as a form of identification", "formula": "a mathematical relationship or rule expressed in symbols", "tuition": "teaching or instruction, especially of individual pupils or small groups", "intake": "an amount of food, air, or another substance taken into the body", "spectrum": "a band of colors, as seen in a rainbow", 
+            "kidney": "each of a pair of organs in the abdominal cavity", "gear": "one of a set of toothed wheels that work together", "aisle": "a passage between rows of seats", "grief": "deep sorrow, especially that caused by someone's death", "destiny": "the events that will necessarily happen to a particular person", 
+            "skull": "a framework of bone or cartilage enclosing the brain", "tomb": "a large vault, typically an underground one, for burying the dead", "monk": "a member of a religious community of men typically living under vows of poverty, chastity, and obedience", "worship": "the feeling or expression of reverence and adoration for a deity", "headline": "a heading at the top of an article or page in a newspaper or magazine", 
+            "internship": "the position of a student or trainee who works in an organization", "outlet": "a pipe or hole through which water or gas may escape", "remedy": "a medicine or treatment for a disease or injury", "pill": "a small round mass of solid medicine to be swallowed whole", "reception": "the action or process of receiving something sent, given, or inflicted", 
+            "transaction": "an instance of buying or selling something", "mutation": "the action or process of mutating", "dairy": "a building, room, or establishment for the storage, processing, and distribution of milk and milk products", "compassion": "sympathetic pity and concern for the sufferings or misfortunes of others", "posture": "a position of a person's body when standing or sitting", 
+            "curse": "a solemn utterance intended to invoke a supernatural power to inflict harm or punishment", "funeral": "the ceremonies honoring a dead person", "census": "an official count or survey of a population", "encyclopedia": "a book or set of books giving information on many subjects", "cereal": "a grain used for food", 
+            "fragment": "a small part broken or separated off something", "patch": "a piece of cloth or other material used to mend or strengthen a torn or weak point", "rubbish": "waste material; refuse or litter", "maze": "a network of paths and hedges designed as a puzzle", "outlook": "a person's point of view or general attitude to life", 
+            "breakthrough": "a sudden, dramatic, and important discovery or development", "triumph": "a great victory or achievement", "ally": "a state formally cooperating with another for a military or other purpose", "spectator": "a person who watches at a show, game, or other event", "sphere": "a round solid figure, or its surface, with every point on its surface equidistant from its center", 
+            "county": "a territorial division of some countries, forming the chief unit of local administration", "behalf": "in the interests of a person, group, or principle", "interval": "an intervening time or space", "circulation": "movement to and fro or around something", "blade": "the flat cutting edge of a knife, saw, or other tool or weapon", 
+            "theft": "the action or crime of stealing", "vacuum": "a space entirely devoid of matter", "collision": "an instance of one moving object or person striking violently against another", "bargain": "an agreement between two or more parties as to what each party will do for the other", "landmark": "an object or feature of a landscape or town that is easily seen and recognized from a distance", 
+            "revenue": "income, especially when of a company or organization", "treaty": "a formally concluded and ratified agreement between countries", "entrepreneur": "a person who organizes and operates a business or businesses", "stake": "a strong wooden or metal post", "surplus": "an amount of something left over when requirements have been met", 
+            "inflation": "a general increase in prices and fall in the purchasing value of money", "sweatshop": "a factory or workshop, especially in the clothing industry, where manual workers are employed at very low wages for long hours and under poor conditions", "clash": "a violent confrontation", "sociology": "the study of the development, structure, and functioning of human society", "ideology": "a system of ideas and ideals", 
+            "margin": "the edge or border of something", "realm": "a kingdom", "domain": "an area of territory owned or controlled by a ruler or government", "algorithm": "a process or set of rules to be followed in calculations or other problem-solving operations", "prairie": "a large open area of grassland", 
+            "frontier": "a line or border separating two countries", "bullet": "a projectile for firing from a rifle, revolver, or other small firearm", "shield": "a broad piece of metal or another suitable material, held by straps or a handle attached on one side, used as a protection against blows or missiles", "despair": "the complete loss or absence of hope", "radiation": "the emission of energy as electromagnetic waves", 
+            "placebo": "a harmless pill, medicine, or procedure prescribed more for the psychological benefit to the patient than for any physiological effect", "nursery": "a room in a house for the special use of young children", "spouse": "a husband or wife, considered in relation to their partner", "makeup": "cosmetics such as lipstick or powder applied to the face", "mummy": "a body of a human being or animal that has been ceremonially preserved", 
+            "flesh": "the soft substance consisting of muscle and fat that is found between the skin and bones of an animal or a human", "limb": "an arm or leg of a person or four-legged animal, or a bird's wing", "odor": "a distinctive smell, especially an unpleasant one", "laundry": "clothes and linen that need to be washed or that have been newly washed", "tide": "the alternate rising and falling of the sea", 
+            "questionnaire": "a set of printed or written questions with a choice of answers", "nonsense": "spoken or written words that have no meaning or make no sense", "revenge": "the action of inflicting hurt or harm on someone for an injury or wrong suffered at their hands", "intellect": "the faculty of reasoning and understanding objectively", "hospitality": "the friendly and generous reception and entertainment of guests", 
+            "librarian": "a person, typically with a degree in library science, who administers or assists in a library", "manuscript": "a book, document, or piece of music written by hand rather than typed or printed", "obsession": "the state of being obsessed with someone or something", "hygiene": "conditions or practices conducive to maintaining health and preventing disease", "paradigm": "a typical example or pattern of something; a model", 
+            "grace": "simple elegance or refinement of movement", "enlightenment": "the action of enlightening or the state of being enlightened", "commerce": "the activity of buying and selling, especially on a large scale", "draft": "a preliminary version of a piece of writing", "barrel": "a cylindrical container bulging out in the middle", 
+            "timber": "wood prepared for use in building and carpentry", "garment": "an item of clothing", "thread": "a long, thin strand of cotton, nylon, or other fibers", "cabinet": "a cupboard with shelves or drawers for storing or displaying articles", "bureau": "a chest of drawers", 
+            "autonomy": "the right or condition of self-government", "toll": "a charge payable for permission to use a particular bridge or road", "discourse": "written or spoken communication or debate", "superstition": "excessively credulous belief in and reverence for supernatural beings", "glimpse": "a momentary or partial view", 
+            "arithmetic": "the branch of mathematics dealing with the properties and manipulation of numbers", "glossary": "an alphabetical list of terms or words found in or relating to a specific subject", "archive": "a collection of historical documents or records providing information about a place, institution, or group of people", "legacy": "an amount of money or property left to someone in a will", "anthropology": "the study of human societies and cultures and their development", 
+            "rage": "violent, uncontrollable anger", "sorrow": "a feeling of deep distress caused by loss, disappointment", "psychiatrist": "a medical practitioner specializing in the diagnosis and treatment of mental illness", "ward": "a separate room in a hospital, typically one allocated to a particular type of patient", "stall": "a stand, booth, or compartment for the sale of goods", 
+            "flame": "a hot glowing body of ignited gas that is generated by something on fire", "moisture": "water or other liquid diffused in a small quantity as vapor", "irony": "the expression of one's meaning by using language that normally signifies the opposite", "warrior": "a brave or experienced soldier or fighter", "astronomy": "the branch of science which deals with celestial objects, space, and the physical universe as a whole", 
+            "probe": "a blunt-ended surgical instrument used for exploring a wound or part of the body", "altitude": "the height of an object or point in relation to sea level or ground level", "tumor": "a swelling of a part of the body, generally without inflammation", "defect": "a shortcoming, imperfection, or lack", "sanitation": "conditions relating to public health, especially the provision of clean drinking water", 
+            "longevity": "long life", "scope": "the extent of the area or subject matter that something deals with or to which it is relevant", "sentiment": "a view of or attitude toward a situation or event; an opinion", "tactics": "an action or strategy carefully planned to achieve a specific end", "feat": "an achievement that requires great courage, skill, or strength", 
+            "prestige": "widespread respect and admiration felt for someone or something", "analogy": "a comparison between two things, typically for the purpose of explanation or clarification", "conscience": "an inner feeling or voice viewed as acting as a guide to the rightness or wrongness of one's behavior", "textile": "a type of cloth or woven fabric", "deficit": "the amount by which something, especially a sum of money, is too small", 
+            "plague": "a contagious bacterial disease characterized by fever and delirium", "hazard": "a danger or risk", "metabolism": "the chemical processes that occur within a living organism in order to maintain life", "paralysis": "the loss of the ability to move in part or most of the body", "grid": "a framework of spaced bars that are parallel to or cross each other", 
+            "carriage": "a four-wheeled passenger vehicle pulled by two or more horses", "friction": "the resistance that one surface or object encounters when moving over another", "rebel": "a person who rises in opposition or armed resistance against an established government", "regime": "a government, especially an authoritarian one", "monopoly": "the exclusive possession or control of the supply or trade in a commodity or service", 
+            "staple": "a basic or principal item, thing, or feature", "merchandise": "goods to be bought and sold", "vendor": "a person or company offering something for sale", "supervisor": "a person who supervises a person or an activity", "predecessor": "a person who held a job or office before the current holder", 
+            "personnel": "people employed in an organization or engaged in an organized undertaking", "vessel": "a ship or large boat", "liver": "a large lobed glandular organ in the abdomen of vertebrates", "duration": "the time during which something continues", "certificate": "an official document attesting a certain fact", 
+            "geometry": "the branch of mathematics concerned with the properties and relations of points, lines, surfaces, solids", "symmetry": "the quality of being made up of exactly similar parts facing each other or around an axis", "biography": "an account of someone's life written by someone else", "masterpiece": "a work of outstanding artistry, skill, or workmanship", "rhyme": "correspondence of sound between words or the endings of words", 
+            "premium": "an amount to be paid for an insurance policy", "breakdown": "a mechanical failure", "courtesy": "the showing of politeness in one's attitude and behavior toward others", "protocol": "the official procedure or system of rules governing affairs of state or diplomatic occasions", "specimen": "an individual animal, plant, piece of a mineral, etc.", 
+            "thesis": "a statement or theory that is put forward as a premise to be maintained or proved", "advent": "the arrival of a notable person, thing, or event", "reign": "hold royal office; rule as king or queen", "diplomacy": "the profession, activity, or skill of managing international relations", "embassy": "the official residence or offices of an ambassador", 
+            "exile": "the state of being barred from one's native country", "refuge": "a condition of being safe or sheltered from pursuit, danger, or trouble", "plight": "a dangerous, difficult, or otherwise unfortunate situation", "solitude": "the state or situation of being alone", "fallacy": "a mistaken belief, especially one based on unsound argument", 
+            "latitude": "the angular distance of a place north or south of the earth's equator", "eclipse": "an obscuring of the light from one celestial body by the passage of another", "basin": "a bowl for washing", "erosion": "the process of eroding or being eroded by wind, water, or other natural agents", "archaeology": "the study of human history and prehistory through the excavation of sites", 
+            "errand": "a short journey undertaken in order to deliver or collect something", "mercy": "compassion or forgiveness shown toward someone whom it is within one's power to punish", "rhetoric": "the art of effective or persuasive speaking or writing", "verse": "writing arranged with a metrical rhythm, typically having a rhyme", "congestion": "the state of being congested", 
+            "sewage": "waste water and excrement conveyed in sewers", "complement": "a thing that completes or brings to perfection", "subsidy": "a sum of money granted by the government or a public body", "mortgage": "a legal agreement by which a bank or other creditor lends money at interest", "attorney": "a person appointed to act for another in business or legal matters", 
+            "outfit": "a set of clothes worn together, typically for a particular occasion or purpose", "bulk": "the mass or magnitude of something large", "reunion": "an instance of two or more people coming together again after a period of separation", "synthesis": "combination or composition", "mold": "a hollow container used to give shape to molten or hot liquid material", 
+            "thirst": "a feeling of needing or wanting to drink something", "greed": "intense and selfish desire for something, especially wealth, power, or food", "bribe": "persuade to act in one's favor, typically illegally or dishonestly, by a gift of money", "contempt": "the feeling that a person or a thing is beneath consideration, worthless, or deserving scorn", "texture": "the feel, appearance, or consistency of a surface or a substance", 
+            "orphan": "a child whose parents are dead", "harassment": "aggressive pressure or intimidation", "hay": "grass that has been mown and dried for use as fodder", "doctrine": "a belief or set of beliefs held and taught by a church, political party, or other group"
+        };
+
+        const parseVocabulary = () => {
+            const lines = rawVocabularyText.trim().split('\n');
+            const words = [];
+            lines.forEach(line => {
+                // 番号、英単語、日本語の意味を抽出する正規表現
+                const match = line.match(/^(\d+)\s+([a-zA-Z\-\s]+):\s+(.+)$/);
+                if (match) {
+                    words.push({
+                        id: parseInt(match[1], 10),
+                        word: match[2].trim(),
+                        meaningJa: match[3].trim()
+                    });
+                }
+            });
+
+            // 生徒が毎日学習しやすいように、1日30単語ずつに分割 (Day 1, Day 2...)
+            const groups = [];
+            const WORDS_PER_DAY = 30;
+            
+            for (let i = 0; i < words.length; i += WORDS_PER_DAY) {
+                const chunk = words.slice(i, i + WORDS_PER_DAY);
+                const dayNumber = Math.floor(i / WORDS_PER_DAY) + 1;
+                groups.push({
+                    id: dayNumber,
+                    title: `Day ${dayNumber}`,
+                    subtitle: `Words ${chunk[0].id} - ${chunk[chunk.length - 1].id}`,
+                    words: chunk
+                });
+            }
+
+            return groups;
+        };
+
+        const shuffleArray = (array) => {
+            const newArr = [...array];
+            for (let i = newArr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+            }
+            return newArr;
+        };
+
+        // アプリケーション全体を管理するオブジェクト
+        const app = {
+            init() {
+                state.groups = parseVocabulary();
+                this.render();
+            },
+
+            goHome() {
+                state.view = 'home';
+                document.getElementById('progress-indicator').classList.add('hidden');
+                this.render();
+            },
+
+            startQuiz(wordsToQuiz, isRetry = false, groupTitle = '') {
+                state.isRetryMode = isRetry;
+                if (!isRetry) {
+                    document.getElementById('progress-indicator').innerText = groupTitle;
+                    document.getElementById('progress-indicator').classList.remove('hidden');
+                }
+
+                // AI通信をせずに、事前生成辞書(wordDefinitions)から直接データをセット
+                let questions = wordsToQuiz.map(w => {
+                    const cleanWord = w.word.toLowerCase();
+                    return {
+                        ...w,
+                        definition: wordDefinitions[cleanWord] || "A valid English word. (Definition currently unavailable)"
+                    };
+                });
+                
+                questions = shuffleArray(questions);
+
+                const allWords = isRetry ? state.activeGroup.words : wordsToQuiz; 
+                
+                const preparedQuestions = questions.map(q => {
+                    let wrongOptions = allWords.filter(w => w.word !== q.word);
+                    wrongOptions = shuffleArray(wrongOptions).slice(0, 3);
+                    const options = shuffleArray([q, ...wrongOptions]);
+                    return { ...q, options: options };
+                });
+
+                state.quizQuestions = preparedQuestions;
+                state.currentIndex = 0;
+                state.wrongAnswers = [];
+                state.selectedWord = null;
+                state.isAnswerRevealed = false;
+                
+                // 通信待ちがないので即座にクイズ画面へ遷移！
+                state.view = 'quiz';
+                this.render();
+            },
+
+            handleGroupSelect(group) {
+                state.activeGroup = group;
+                this.startQuiz(group.words, false, group.title);
+            },
+
+            handleRetryWrong() {
+                if (state.wrongAnswers.length === 0) return;
+                this.startQuiz(state.wrongAnswers, true, 'Retry Mode');
+            },
+
+            handleOptionClick(option) {
+                if (state.isAnswerRevealed) return;
+                
+                state.selectedWord = option.word;
+                state.isAnswerRevealed = true;
+                
+                const currentQuestion = state.quizQuestions[state.currentIndex];
+                const isCorrect = option.word === currentQuestion.word;
+
+                if (!isCorrect) {
+                    if (!state.wrongAnswers.some(w => w.id === currentQuestion.id)) {
+                        state.wrongAnswers.push(currentQuestion);
+                    }
+                }
+                this.render();
+            },
+
+            handleNextQuestion() {
+                if (state.currentIndex < state.quizQuestions.length - 1) {
+                    state.currentIndex++;
+                    state.selectedWord = null;
+                    state.isAnswerRevealed = false;
+                    this.render();
+                } else {
+                    state.view = 'result';
+                    this.render();
+                }
+            },
+
+            render() {
+                const root = document.getElementById('app-root');
+                root.innerHTML = '';
+
+                if (state.view === 'home') {
+                    root.innerHTML = this.renderHome();
+                } else if (state.view === 'quiz') {
+                    root.innerHTML = this.renderQuiz();
+                } else if (state.view === 'result') {
+                    root.innerHTML = this.renderResult();
+                }
+            },
+
+            renderHome() {
+                let html = `
+                <div class="animate-fade-in w-full max-w-4xl mx-auto pt-4 sm:pt-8">
+                    <div class="text-center mb-10">
+                        <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-800 mb-3 tracking-tight">Daily Vocab Quiz</h1>
+                        <p class="text-slate-500 text-sm sm:text-base mb-6">全719単語の英英定義マスター！1日30単語ずつ進めよう。</p>
+                    </div>
+                `;
+
+                // 24日分を3つのステージに分けて表示
+                const stages = [
+                    { name: 'Stage 1: Foundation (Day 1 - Day 8)', groups: state.groups.slice(0, 8) },
+                    { name: 'Stage 2: Intermediate (Day 9 - Day 16)', groups: state.groups.slice(8, 16) },
+                    { name: 'Stage 3: Advanced (Day 17 - Day 24)', groups: state.groups.slice(16, 24) },
+                ];
+
+                stages.forEach(stage => {
+                    html += `<div class="mb-10">
+                                <h2 class="text-xl font-bold text-slate-700 mb-4 pl-2 border-l-4 border-indigo-500">${stage.name}</h2>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">`;
+                    
+                    stage.groups.forEach((group, index) => {
+                        html += `
+                            <button onclick="app.handleGroupSelect(state.groups[${state.groups.indexOf(group)}])"
+                                class="p-4 sm:p-5 bg-white rounded-2xl shadow-sm border border-slate-200 hover:shadow-md hover:border-indigo-400 hover:bg-indigo-50 transition-all duration-200 text-left flex flex-col group cursor-pointer relative overflow-hidden transform hover:-translate-y-1">
+                                <div class="absolute -right-4 -top-4 w-12 h-12 bg-indigo-100 rounded-full opacity-0 group-hover:opacity-50 transition-opacity"></div>
+                                <span class="text-lg font-bold text-slate-800 group-hover:text-indigo-700 transition-colors relative z-10">${group.title}</span>
+                                <span class="text-xs font-medium text-slate-400 mt-1 relative z-10">${group.subtitle}</span>
+                                <div class="mt-3 flex items-center justify-between relative z-10">
+                                    <span class="text-xs text-indigo-500 font-semibold bg-indigo-100/50 px-2 py-1 rounded-md">${group.words.length} words</span>
+                                    <svg class="w-4 h-4 text-slate-300 group-hover:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                </div>
+                            </button>
+                        `;
+                    });
+                    html += `</div></div>`;
+                });
+                
+                html += `</div>`;
+                return html;
+            },
+
+            renderQuiz() {
+                if (!state.quizQuestions || state.quizQuestions.length === 0) return '';
+                const currentQ = state.quizQuestions[state.currentIndex];
+                const progressPct = ((state.currentIndex) / state.quizQuestions.length) * 100;
+
+                let optionsHtml = currentQ.options.map((opt, i) => {
+                    let btnClass = "py-4 sm:py-5 px-3 rounded-xl text-center font-bold text-lg sm:text-xl transition-all duration-300 shadow-sm border-2 ";
+                    
+                    if (!state.isAnswerRevealed) {
+                        btnClass += "bg-white border-slate-200 text-slate-700 hover:border-indigo-400 hover:bg-indigo-50 cursor-pointer hover:shadow-md transform hover:-translate-y-1 active:scale-95";
+                    } else {
+                        if (opt.word === currentQ.word) {
+                            btnClass += "bg-emerald-500 border-emerald-600 text-white shadow-emerald-200/50 animate-pop-in";
+                        } else if (opt.word === state.selectedWord) {
+                            btnClass += "bg-rose-500 border-rose-600 text-white shadow-rose-200/50";
+                        } else {
+                            btnClass += "bg-slate-50 border-slate-100 text-slate-400 opacity-50";
+                        }
+                        btnClass += " cursor-default";
+                    }
+
+                    return `<button ${state.isAnswerRevealed ? 'disabled' : ''} onclick="app.handleOptionClick({word: '${opt.word.replace(/'/g, "\\'")}'})" class="${btnClass}">${opt.word}</button>`;
+                }).join('');
+
+                let revealAreaHtml = '';
+                if (state.isAnswerRevealed) {
+                    const isCorrect = state.selectedWord === currentQ.word;
+                    revealAreaHtml = `
+                        <div class="mt-8 p-6 rounded-2xl ${isCorrect ? 'bg-emerald-50 border border-emerald-100' : 'bg-rose-50 border border-rose-100'} text-center animate-fade-in">
+                            <h3 class="text-2xl font-extrabold mb-2 ${isCorrect ? 'text-emerald-700' : 'text-rose-700'} flex items-center justify-center gap-2">
+                                ${isCorrect ? '<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Correct!' : '<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg> Incorrect'}
+                            </h3>
+                            <p class="text-slate-700 mb-1 text-lg">
+                                The correct word is <strong class="text-2xl mx-1 text-slate-900">${currentQ.word}</strong>.
+                            </p>
+                            <div class="mt-4 border-t ${isCorrect ? 'border-emerald-200' : 'border-rose-200'} pt-4 inline-block">
+                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Japanese Meaning</span>
+                                <span class="font-semibold text-slate-800 text-lg">${currentQ.meaningJa}</span>
+                            </div>
+                        </div>
+                        
+                        <button onclick="app.handleNextQuestion()" class="w-full mt-6 bg-slate-800 hover:bg-slate-900 text-white font-bold py-4 rounded-xl transition-all text-lg shadow-md hover:shadow-lg transform active:scale-95 animate-pop-in">
+                            ${state.currentIndex < state.quizQuestions.length - 1 ? 'Next Question &rarr;' : 'View Results &rarr;'}
+                        </button>
+                    `;
+                }
+
+                return `
+                <div class="w-full max-w-3xl mx-auto flex flex-col pt-4 sm:pt-8 animate-fade-in pb-10">
+                    <div class="w-full bg-slate-200 rounded-full h-2.5 mb-6">
+                        <div class="bg-indigo-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: ${progressPct}%"></div>
+                    </div>
+                    
+                    <div class="flex justify-between items-center mb-8">
+                        <span class="text-slate-500 font-bold bg-slate-100 px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
+                            Q ${state.currentIndex + 1} / ${state.quizQuestions.length}
+                        </span>
+                        <button onclick="app.goHome()" class="text-slate-400 hover:text-slate-600 text-sm font-medium transition-colors underline decoration-slate-300 underline-offset-4">
+                            Quit Quiz
+                        </button>
+                    </div>
+
+                    <!-- Options (Top) -->
+                    <div class="grid grid-cols-2 gap-3 sm:gap-4 mb-8">
+                        ${optionsHtml}
+                    </div>
+
+                    <!-- Definition Area (Bottom) -->
+                    <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-slate-100 relative mt-4">
+                        <div class="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-indigo-600 text-white px-6 py-1.5 rounded-full text-xs font-extrabold shadow-md tracking-widest uppercase flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            Definition
+                        </div>
+                        <p class="text-xl sm:text-2xl md:text-3xl text-slate-800 font-bold text-center leading-relaxed mt-6">
+                            "${currentQ.definition}"
+                        </p>
+                        ${revealAreaHtml}
+                    </div>
+                </div>
+                `;
+            },
+
+            renderResult() {
+                const total = state.quizQuestions.length;
+                const correct = total - state.wrongAnswers.length;
+                const percentage = Math.round((correct / total) * 100);
+                
+                let gradeColor = '#10b981'; // emerald
+                let message = "Excellent!";
+                if (percentage < 80) { gradeColor = '#f59e0b'; message = "Good Job!"; }
+                if (percentage < 50) { gradeColor = '#ef4444'; message = "Keep Trying!"; }
+
+                return `
+                <div class="max-w-2xl mx-auto pt-8 sm:pt-16 animate-fade-in w-full pb-10">
+                    <div class="bg-white rounded-3xl p-8 sm:p-12 shadow-xl border border-slate-100 text-center relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-40 bg-gradient-to-br from-indigo-500 to-purple-600 opacity-10"></div>
+                        
+                        <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-800 mb-2 relative z-10">${message}</h2>
+                        <p class="text-slate-500 mb-8 relative z-10 font-medium">${state.isRetryMode ? 'Retry session completed' : (state.activeGroup ? state.activeGroup.title : '')}</p>
+                        
+                        <div class="flex justify-center items-center mb-10 relative z-10">
+                            <div class="relative w-48 h-48">
+                                <svg class="w-full h-full transform -rotate-90">
+                                    <circle cx="96" cy="96" r="86" fill="transparent" stroke="#f1f5f9" stroke-width="16" />
+                                    <circle cx="96" cy="96" r="86" fill="transparent" stroke="${gradeColor}" stroke-width="16" stroke-dasharray="${2 * Math.PI * 86}" stroke-dashoffset="${2 * Math.PI * 86 * (1 - percentage / 100)}" class="transition-all duration-1000 ease-out" />
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-5xl font-extrabold text-slate-800" style="color: ${gradeColor}">${percentage}%</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-center space-x-12 mb-10 relative z-10 bg-slate-50 py-6 rounded-2xl border border-slate-100">
+                            <div>
+                                <p class="text-xs text-slate-400 uppercase tracking-widest font-bold mb-1">Correct</p>
+                                <p class="text-3xl font-extrabold text-emerald-500">${correct}</p>
+                            </div>
+                            <div class="w-px bg-slate-200"></div>
+                            <div>
+                                <p class="text-xs text-slate-400 uppercase tracking-widest font-bold mb-1">Wrong</p>
+                                <p class="text-3xl font-extrabold text-rose-500">${state.wrongAnswers.length}</p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
+                            ${state.wrongAnswers.length > 0 ? `
+                                <button onclick="app.handleRetryWrong()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-8 rounded-xl transition-all shadow-md hover:shadow-lg transform active:scale-95 flex items-center justify-center gap-2">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                    Retry Wrong (${state.wrongAnswers.length})
+                                </button>
+                            ` : ''}
+                            <button onclick="app.goHome()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-4 px-8 rounded-xl transition-all flex items-center justify-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                                Back to Menu
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }
+        };
+
+        // アプリ起動
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
